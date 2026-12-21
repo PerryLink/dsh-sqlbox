@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "只读多库 SQL 工作台",
+    "description": "只读优先多库 SQL 探查与受控 CSV 导出，内置三层防绕过 SQL 预检、dsh-keyseam 凭证注入与 Node 24 内置 SQLite 支持。"
+  }
+}

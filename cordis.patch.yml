@@ -1,0 +1,9 @@
+- insert:
+    - id: perrylink-sql-workbench
+      name: 'dsh-sqlbox'
+      config:
+        enabled: true
+        readOnly: true
+        defaultLimit: 200
+        statementTimeoutMs: 10000
+        maxSummaryBytes: 8192

@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "SQL Workbench",
+    "description": "Read-only-first multi-database SQL explorer with 3-layer SQL injection/bypass guards, secret-seam auth, and CSV export."
+  }
+}

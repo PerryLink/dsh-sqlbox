@@ -1,0 +1,144 @@
+import { defineTool } from '@deepseek-ai/dsh-tools'
+import type { Context } from '@deepseek-ai/cordis'
+import {
+  DEFAULT_SQL_WORKBENCH_CONFIG,
+  type ApprovalGate,
+  type PerrylinkSecretServiceLike,
+  type SqlWorkbenchConfig,
+} from './contracts.js'
+import { SqlWorkbenchEngine } from './core.js'
+import { clampSummary, validateSqlStatement } from './guards.js'
+
+export * from './contracts.js'
+export * from './core.js'
+export * from './guards.js'
+
+export const name = 'dsh-sqlbox'
+export const inject = {
+  required: ['tools'] as const,
+  optional: ['perrylinkSecret', 'approval'] as const,
+}
+
+export interface SqlWorkbenchContext extends Context {
+  effect?: (fn: () => (() => void) | void) => void
+  on?: (event: string, listener: (payload: { toolName?: string; args?: Record<string, unknown> }) => void) => void
+  perrylinkSecret?: PerrylinkSecretServiceLike
+  approval?: ApprovalGate
+}
+
+const text = (value: string) => [{ type: 'text' as const, text: clampSummary(value) }]
+
+export function createTools(engine: SqlWorkbenchEngine, approval?: ApprovalGate) {
+  const listConnections = defineTool({
+    name: 'sql_list_connections',
+    description: 'List configured database connection aliases, dialects, and readOnly flags without exposing credentials.',
+    parameters: {},
+    output: {
+      schema: { type: 'object', additionalProperties: true },
+      render: (_args, value: { connections: Array<{ alias: string; dialect: string; readOnly: boolean }> }) =>
+        text(value.connections.map((c) => `${c.alias} (${c.dialect}, ro=${c.readOnly})`).join('; ') || 'No connections configured.'),
+    },
+    async execute() {
+      return { connections: engine.listConnections() }
+    },
+  })
+
+  const inspectSchema = defineTool({
+    name: 'sql_inspect_schema',
+    description: 'Inspect tables and views in a connection with optional keyword filter.',
+    parameters: {
+      alias: { type: 'string', required: true },
+      keyword: { type: 'string' },
+    },
+    output: {
+      schema: { type: 'object', additionalProperties: true },
+      render: (_args, value: { alias: string; tables: Array<{ name: string }> }) =>
+        text(`Schema "${value.alias}": ${value.tables.length} table(s)/view(s).`),
+    },
+    async execute(args) {
+      return engine.inspectSchema(args.alias, args.keyword)
+    },
+  })
+
+  const sqlQuery = defineTool({
+    name: 'sql_query',
+    description: 'Execute a single read-only SQL query with automatic LIMIT 200 and 3-layer anti-bypass protection.',
+    parameters: {
+      alias: { type: 'string', required: true },
+      sql: { type: 'string', required: true },
+    },
+    output: {
+      schema: { type: 'object', additionalProperties: true },
+      render: (_args, value: { alias: string; rowCount: number }) =>
+        text(`Query on "${value.alias}" returned ${value.rowCount} row(s).`),
+    },
+    async execute(args) {
+      return engine.query(args.alias, args.sql, approval)
+    },
+  })
+
+  const sqlExplain = defineTool({
+    name: 'sql_explain',
+    description: 'Show query execution plan for a read-only SQL statement.',
+    parameters: {
+      alias: { type: 'string', required: true },
+      sql: { type: 'string', required: true },
+    },
+    output: {
+      schema: { type: 'object', additionalProperties: true },
+      render: (_args, value: { alias: string; plan: unknown[] }) =>
+        text(`EXPLAIN "${value.alias}": ${JSON.stringify(value.plan)}`),
+    },
+    async execute(args) {
+      return engine.explain(args.alias, args.sql)
+    },
+  })
+
+  const sqlExportCsv = defineTool({
+    name: 'sql_export_csv',
+    description: 'Export a read-only SQL result set to local CSV and return only the first 10 sample rows + SHA-256.',
+    parameters: {
+      alias: { type: 'string', required: true },
+      sql: { type: 'string', required: true },
+      fileName: { type: 'string' },
+    },
+    output: {
+      schema: { type: 'object', additionalProperties: true },
+      render: (_args, value: { path: string; totalRows: number }) =>
+        text(`Exported ${value.totalRows} row(s) -> ${value.path}`),
+    },
+    async execute(args) {
+      return engine.exportCsv(args.alias, args.sql, args.fileName)
+    },
+  })
+
+  return [listConnections, inspectSchema, sqlQuery, sqlExplain, sqlExportCsv]
+}
+
+export async function apply(
+  ctx: SqlWorkbenchContext,
+  rawConfig: Partial<SqlWorkbenchConfig> = {},
+): Promise<SqlWorkbenchEngine> {
+  const config: SqlWorkbenchConfig = { ...DEFAULT_SQL_WORKBENCH_CONFIG, ...rawConfig }
+  const engine = new SqlWorkbenchEngine(config, ctx.perrylinkSecret)
+  if (!config.enabled) return engine
+
+  // Layer 3 defense: tools/pre-execute enforces SQL read-only AST/lexical validation
+  ctx.on?.('tools/pre-execute', (payload) => {
+    if ((payload.toolName === 'sql_query' || payload.toolName === 'sql_export_csv') && config.readOnly) {
+      validateSqlStatement(String(payload.args?.sql ?? ''), true)
+    }
+  })
+
+  const registerAll = () => {
+    for (const tool of createTools(engine, ctx.approval)) {
+      ctx.tools.register(tool)
+    }
+  }
+  if (typeof ctx.effect === 'function') {
+    ctx.effect(() => { registerAll() })
+  } else {
+    registerAll()
+  }
+  return engine
+}

@@ -1,0 +1,116 @@
+{
+  "name": "dsh-sqlbox",
+  "version": "0.1.0",
+  "description": "Read-only-first multi-database SQL workbench for DeepSeek Harness: Node 24 node:sqlite + pure-JS PG/MySQL/ClickHouse/DuckDB adapters, 3-layer SQL anti-bypass guard, secret-seam credential injection, and streaming CSV export.",
+  "type": "module",
+  "main": "./lib/index.js",
+  "types": "./lib/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./lib/index.d.ts",
+      "default": "./lib/index.js"
+    },
+    "./contracts": {
+      "types": "./lib/contracts.d.ts",
+      "default": "./lib/contracts.js"
+    },
+    "./cordis.patch.yml": "./cordis.patch.yml",
+    "./locale/*.json": "./locale/*.json"
+  },
+  "files": [
+    "lib",
+    "cordis.patch.yml",
+    "icon.svg",
+    "locale/*.json",
+    "README.md",
+    "LICENSE"
+  ],
+  "dsh": {
+    "manifestVersion": 1,
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "capabilities": [
+      "tools:sql_list_connections",
+      "tools:sql_inspect_schema",
+      "tools:sql_query",
+      "tools:sql_explain",
+      "tools:sql_export_csv",
+      "credentials:perrylinkSecret",
+      "approval:sql-write-optional"
+    ]
+  },
+  "dshWorkshop": {
+    "schema": "omdsh-workshop-package/v1",
+    "type": "plugin",
+    "integration": {
+      "protocol": "harness-profile",
+      "artifact": "cordis.patch.yml"
+    },
+    "install": {
+      "mode": "transactional",
+      "adapter": "profile-bundle",
+      "failurePolicy": "generation-rollback",
+      "touchesCurrentBeforeActivation": false
+    },
+    "lifecycle": {
+      "activation": "restart-profile",
+      "dispose": "supported"
+    },
+    "permissions": [
+      "filesystem:read",
+      "filesystem:write",
+      "credentials:secret-seam",
+      "approval:sql-write-optional"
+    ],
+    "compatibility": {
+      "dshVersions": ["0.3.0-rc.4"]
+    }
+  },
+  "engines": {
+    "node": ">=24.9.0 <25",
+    "dsh": ">=0.3.0-rc.4 <0.4.0-0"
+  },
+  "packageManager": "pnpm@11.28.5",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "node --test test/*.test.ts",
+    "gate": "node scripts/gate.mjs",
+    "check": "pnpm run typecheck && pnpm run build && pnpm test && pnpm run gate"
+  },
+  "keywords": [
+    "deepseek-harness",
+    "dsh",
+    "dsh-plugin",
+    "perrylink",
+    "sql",
+    "sqlite",
+    "postgres",
+    "readonly"
+  ],
+  "license": "Apache-2.0",
+  "icon": "icon.svg",
+  "author": "PerryLink",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/PerryLink/dsh-sqlbox.git"
+  },
+  "homepage": "https://github.com/PerryLink/dsh-sqlbox#readme",
+  "bugs": {
+    "url": "https://github.com/PerryLink/dsh-sqlbox/issues"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "peerDependencies": {
+    "@deepseek-ai/cordis": "^4.2.1",
+    "@deepseek-ai/dsh-tools": ">=0.3.0-rc.4 <0.4.0-0"
+  },
+  "devDependencies": {
+    "@deepseek-ai/cordis": "4.2.1",
+    "@deepseek-ai/dsh-tools": "0.3.0-rc.4",
+    "@types/node": "^24.0.0",
+    "typescript": "7.0.2"
+  }
+}
