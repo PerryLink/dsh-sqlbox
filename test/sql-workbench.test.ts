@@ -1,8 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { sanitizeConnectionString, validateSqlStatement } from '../src/guards.ts'
-import { SqlWorkbenchEngine } from '../src/core.ts'
-import { apply } from '../src/index.ts'
+import { sanitizeConnectionString, validateSqlStatement } from '../lib/guards.js'
+import { SqlWorkbenchEngine } from '../lib/core.js'
+import { apply } from '../lib/index.js'
 
 test('3-layer SQL guard blocks COPY TO PROGRAM, ATTACH DATABASE, INTO OUTFILE, and stacked DROP TABLE', () => {
   assert.throws(() => validateSqlStatement("COPY users TO PROGRAM 'id'", true), /E_SQL_FORBIDDEN_CONSTRUCT/)
@@ -24,12 +24,12 @@ test('connection string sanitizer redacts embedded passwords', () => {
 
 test('listConnections never exposes secrets and apply registers 5 tools with tools/pre-execute hook', async () => {
   const registered: Array<{ name: string }> = []
-  let hook: ((p: { toolName?: string; args?: Record<string, unknown> }) => void) | undefined
+  let hook: ((exec: { name: string; arguments?: unknown }, next: () => Promise<{ kind: 'allow' }>) => unknown) | undefined
   const engine = await apply(
     {
       tools: { register: (t: { name: string }) => registered.push(t) },
-      on: (ev: string, fn: (p: { toolName?: string; args?: Record<string, unknown> }) => void) => {
-        if (ev === 'tools/pre-execute') hook = fn
+      on: (ev: string, fn: (...args: any[]) => unknown) => {
+        if (ev === 'tools/pre-execute') hook = fn as typeof hook
       },
     } as never,
     {
@@ -44,8 +44,8 @@ test('listConnections never exposes secrets and apply registers 5 tools with too
     ['sql_list_connections', 'sql_inspect_schema', 'sql_query', 'sql_explain', 'sql_export_csv'],
   )
   assert.equal(engine.listConnections()[0]?.alias, 'prod-ro')
-  assert.throws(
-    () => hook?.({ toolName: 'sql_query', args: { sql: 'SELECT 1; DROP TABLE users' } }),
+  await assert.rejects(
+    async () => await hook?.({ name: 'sql_query', arguments: { sql: 'SELECT 1; DROP TABLE users' } }, async () => ({ kind: 'allow' as const })),
     /E_SQL_MULTI_STATEMENT/,
   )
 })

@@ -64,7 +64,9 @@
       "approval:sql-write-optional"
     ],
     "compatibility": {
-      "dshVersions": ["0.3.0-rc.4"]
+      "dshVersions": [
+        "0.3.0-rc.4"
+      ]
     }
   },
   "engines": {
@@ -75,9 +77,9 @@
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "test": "node --test test/*.test.ts",
+    "test": "pnpm run build && node --test test/*.test.ts",
     "gate": "node scripts/gate.mjs",
-    "check": "pnpm run typecheck && pnpm run build && pnpm test && pnpm run gate"
+    "check": "pnpm run typecheck && pnpm test && pnpm run gate"
   },
   "keywords": [
     "deepseek-harness",

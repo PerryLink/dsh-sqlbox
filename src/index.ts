@@ -1,4 +1,4 @@
-import { defineTool } from '@deepseek-ai/dsh-tools'
+import { defineTool as baseDefineTool, type InferArgs, type ParameterSchemaSpec, type ToolDefinition, type ValueSchemaSpec } from '@deepseek-ai/dsh-tools'
 import type { Context } from '@deepseek-ai/cordis'
 import {
   DEFAULT_SQL_WORKBENCH_CONFIG,
@@ -13,6 +13,18 @@ export * from './contracts.js'
 export * from './core.js'
 export * from './guards.js'
 
+type TextBlock = { type: 'text'; text: string }
+
+function defineTool<S extends ParameterSchemaSpec, R>(options: {
+  name: string
+  description: string
+  parameters: S
+  output: { schema: ValueSchemaSpec; render: (args: InferArgs<S>, value: any) => TextBlock[] }
+  execute: (args: InferArgs<S>, exec?: any) => Promise<R>
+}): ToolDefinition {
+  return baseDefineTool(options as never)
+}
+
 export const name = 'dsh-sqlbox'
 export const inject = {
   required: ['tools'] as const,
@@ -20,8 +32,6 @@ export const inject = {
 }
 
 export interface SqlWorkbenchContext extends Context {
-  effect?: (fn: () => (() => void) | void) => void
-  on?: (event: string, listener: (payload: { toolName?: string; args?: Record<string, unknown> }) => void) => void
   perrylinkSecret?: PerrylinkSecretServiceLike
   approval?: ApprovalGate
 }
@@ -124,10 +134,11 @@ export async function apply(
   if (!config.enabled) return engine
 
   // Layer 3 defense: tools/pre-execute enforces SQL read-only AST/lexical validation
-  ctx.on?.('tools/pre-execute', (payload) => {
-    if ((payload.toolName === 'sql_query' || payload.toolName === 'sql_export_csv') && config.readOnly) {
-      validateSqlStatement(String(payload.args?.sql ?? ''), true)
+  ctx.on?.('tools/pre-execute', async (exec, next) => {
+    if ((exec.name === 'sql_query' || exec.name === 'sql_export_csv') && config.readOnly) {
+      validateSqlStatement(String((exec.arguments as Record<string, unknown> | undefined)?.sql ?? ''), true)
     }
+    return next()
   })
 
   const registerAll = () => {
@@ -136,7 +147,7 @@ export async function apply(
     }
   }
   if (typeof ctx.effect === 'function') {
-    ctx.effect(() => { registerAll() })
+    ctx.effect(() => { registerAll(); return () => {} })
   } else {
     registerAll()
   }
