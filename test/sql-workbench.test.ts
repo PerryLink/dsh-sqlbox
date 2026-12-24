@@ -25,8 +25,9 @@ test('connection string sanitizer redacts embedded passwords', () => {
 test('listConnections never exposes secrets and apply registers 5 tools with tools/pre-execute hook', async () => {
   const registered: Array<{ name: string }> = []
   let hook: ((exec: { name: string; arguments?: unknown }, next: () => Promise<{ kind: 'allow' }>) => unknown) | undefined
-  const engine = await apply(
+  await apply(
     {
+      get: () => undefined,
       tools: { register: (t: { name: string }) => registered.push(t) },
       on: (ev: string, fn: (...args: any[]) => unknown) => {
         if (ev === 'tools/pre-execute') hook = fn as typeof hook
@@ -43,6 +44,11 @@ test('listConnections never exposes secrets and apply registers 5 tools with too
     registered.map((t) => t.name),
     ['sql_list_connections', 'sql_inspect_schema', 'sql_query', 'sql_explain', 'sql_export_csv'],
   )
+  const engine = new SqlWorkbenchEngine({
+    connections: [
+      { alias: 'prod-ro', dialect: 'postgres', readOnly: true, host: 'db.corp.local', secretRef: 'pg-prod-ro' },
+    ],
+  })
   assert.equal(engine.listConnections()[0]?.alias, 'prod-ro')
   await assert.rejects(
     async () => await hook?.({ name: 'sql_query', arguments: { sql: 'SELECT 1; DROP TABLE users' } }, async () => ({ kind: 'allow' as const })),

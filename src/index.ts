@@ -26,10 +26,7 @@ function defineTool<S extends ParameterSchemaSpec, R>(options: {
 }
 
 export const name = 'dsh-sqlbox'
-export const inject = {
-  required: ['tools'] as const,
-  optional: ['perrylinkSecret', 'approval'] as const,
-}
+export const inject = ['tools'] as const
 
 export interface SqlWorkbenchContext extends Context {
   perrylinkSecret?: PerrylinkSecretServiceLike
@@ -128,10 +125,10 @@ export function createTools(engine: SqlWorkbenchEngine, approval?: ApprovalGate)
 export async function apply(
   ctx: SqlWorkbenchContext,
   rawConfig: Partial<SqlWorkbenchConfig> = {},
-): Promise<SqlWorkbenchEngine> {
+): Promise<void> {
   const config: SqlWorkbenchConfig = { ...DEFAULT_SQL_WORKBENCH_CONFIG, ...rawConfig }
-  const engine = new SqlWorkbenchEngine(config, ctx.perrylinkSecret)
-  if (!config.enabled) return engine
+  const engine = new SqlWorkbenchEngine(config, ctx.get('perrylinkSecret'))
+  if (!config.enabled) return
 
   // Layer 3 defense: tools/pre-execute enforces SQL read-only AST/lexical validation
   ctx.on?.('tools/pre-execute', async (exec, next) => {
@@ -142,7 +139,7 @@ export async function apply(
   })
 
   const registerAll = () => {
-    for (const tool of createTools(engine, ctx.approval)) {
+    for (const tool of createTools(engine, ctx.get('approval'))) {
       ctx.tools.register(tool)
     }
   }
@@ -151,5 +148,4 @@ export async function apply(
   } else {
     registerAll()
   }
-  return engine
 }
