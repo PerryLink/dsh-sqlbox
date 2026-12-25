@@ -19,6 +19,7 @@ import {
 
 interface SqliteDbLike {
   prepare(sql: string): { all(...params: unknown[]): Array<Record<string, unknown>> }
+  exec?(sql: string): void
   close(): void
 }
 
@@ -26,7 +27,13 @@ async function openNodeSqliteReadOnly(filePath: string): Promise<SqliteDbLike> {
   const mod = (await import('node:sqlite')) as {
     DatabaseSync: new (location: string, opts?: { readOnly?: boolean }) => SqliteDbLike
   }
-  return new mod.DatabaseSync(filePath, { readOnly: true })
+  const db = new mod.DatabaseSync(filePath, { readOnly: true })
+  try {
+    db.exec?.('PRAGMA busy_timeout = 5000;')
+  } catch {
+    // Ignore on read-only/immutable mounts or minimal test mocks.
+  }
+  return db
 }
 
 function escapeCsvCell(val: unknown): string {
