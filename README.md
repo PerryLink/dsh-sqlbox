@@ -7,7 +7,7 @@
 **面向 DeepSeek Harness 的只读优先多数据库 SQL 工作台：内置 Node 24 `node:sqlite` 与纯 JS 多库适配器契约、三层 SQL 防绕过守卫、密钥隔离注入与流式 CSV 导出。**
 
 <!-- automd:compat -->
-DSH `>=0.3.0-rc.4 <0.4.0-0` · Node `>=24.9.0 <25` · Apache-2.0 · Zero runtime dependencies
+DSH `>=0.3.0-rc.4 <0.5.0-0` · Node `>=24.9.0 <25` · Apache-2.0 · Zero runtime dependencies
 <!-- /automd:compat -->
 
 ## 简介
@@ -74,9 +74,9 @@ dsh --profile <profile> --dump-config | grep perrylink-sql-workbench
 
 ## 兼容性
 
-- **DeepSeek Harness**：`>=0.3.0-rc.4 <0.4.0-0`
+- **DeepSeek Harness**：`>=0.3.0-rc.4 <0.5.0-0`
 - **Node.js**：`>=24.9.0 <25`（依赖内置 `node:sqlite`）
-- **Peer Dependencies**：`@deepseek-ai/cordis ^4.2.1`、`@deepseek-ai/dsh-tools >=0.3.0-rc.4 <0.4.0-0`
+- **Peer Dependencies**：`@deepseek-ai/cordis ^4.2.1`、`@deepseek-ai/dsh-tools >=0.3.0-rc.4 <0.5.0-0`
 
 ## 扩展与进阶
 

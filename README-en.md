@@ -7,7 +7,7 @@
 **Read-only-first multi-database SQL workbench for DeepSeek Harness: Node 24 `node:sqlite` plus pure-JS PG/MySQL/ClickHouse/DuckDB adapter contracts, a 3-layer SQL anti-bypass guard, secret-seam credential injection, and streaming CSV export.**
 
 <!-- automd:compat -->
-DSH `>=0.3.0-rc.4 <0.4.0-0` · Node `>=24.9.0 <25` · Apache-2.0 · Zero runtime dependencies
+DSH `>=0.3.0-rc.4 <0.5.0-0` · Node `>=24.9.0 <25` · Apache-2.0 · Zero runtime dependencies
 <!-- /automd:compat -->
 
 ## Overview
@@ -74,9 +74,9 @@ Mount under row ID `perrylink-sql-workbench` in `cordis.patch.yml`. See [docs/co
 
 ## Compatibility
 
-- **DeepSeek Harness**: `>=0.3.0-rc.4 <0.4.0-0`
+- **DeepSeek Harness**: `>=0.3.0-rc.4 <0.5.0-0`
 - **Node.js**: `>=24.9.0 <25` (built-in `node:sqlite`)
-- **Peer Dependencies**: `@deepseek-ai/cordis ^4.2.1`, `@deepseek-ai/dsh-tools >=0.3.0-rc.4 <0.4.0-0`
+- **Peer Dependencies**: `@deepseek-ai/cordis ^4.2.1`, `@deepseek-ai/dsh-tools >=0.3.0-rc.4 <0.5.0-0`
 
 ## Extensions & Advanced Usage
 
