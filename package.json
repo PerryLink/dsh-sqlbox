@@ -1,6 +1,6 @@
 {
   "name": "dsh-sqlbox",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "Read-only-first multi-database SQL workbench for DeepSeek Harness: Node 24 node:sqlite + pure-JS PG/MySQL/ClickHouse/DuckDB adapters, 3-layer SQL anti-bypass guard, secret-seam credential injection, and streaming CSV export.",
   "type": "module",
   "main": "./lib/index.js",
