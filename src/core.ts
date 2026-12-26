@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto'
+import { formatSetupHintText } from './internal/setup-hint.js'
 import { mkdir, realpath, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import {
@@ -146,7 +147,12 @@ export class SqlWorkbenchEngine {
 
     throw new SqlWorkbenchError(
       'E_SQL_CONNECTION_UNAVAILABLE',
-      `Connection "${alias}" (${conn.dialect}) has no local SQLite filePath or active perrylinkSecret lease.`,
+      formatSetupHintText({
+        code: 'E_SQL_CONNECTION_UNAVAILABLE',
+        summary: `Connection "${alias}" (${conn.dialect}) has no local SQLite filePath or active perrylinkSecret lease.`,
+        nextAction: '为 SQLite 连接配置本地 filePath，或安装并启用 dsh-keyseam（perrylinkSecret）后绑定 secretRef。',
+        yamlSnippet: 'dsh plugin --profile <name> add dsh-keyseam',
+      }),
     )
   }
 

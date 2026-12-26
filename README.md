@@ -16,25 +16,30 @@ DSH `>=0.4.0-alpha.1 <0.5.0-0` · Node `>=24.9.0 <25` · Apache-2.0 · Zero runt
 
 ## 快速上手
 
+> **零外部依赖速通提示**：连接本地 SQLite 文件**无需**安装 `dsh-keyseam`；连接需要账号密码的 PostgreSQL / MySQL / ClickHouse 时，请先按 `dsh-keyseam` 快速上手指南录入凭据句柄。
+
 1. 安装插件：
 
 ```sh
-dsh plugin --profile <profile> add dsh-sqlbox
+dsh plugin --profile <name> add dsh-sqlbox
 ```
 
 2. 在 profile 的 `cordis.patch.yml` 中确认已挂载 `perrylink-sql-workbench` 并验证配置：
 
 ```sh
-dsh --profile <profile> --dump-config | grep perrylink-sql-workbench
+# macOS / Linux
+dsh --profile <name> --dump-config | grep perrylink-sql-workbench
+# Windows (PowerShell)
+dsh --profile <name> --dump-config | Select-String 'perrylink-sql-workbench'
 ```
 
-3. 在对话中要求 Agent 列出连接、查看表结构或执行只读查询。卸载请执行 `dsh plugin --profile <profile> remove dsh-sqlbox`。
+3. 在对话中直接发一句：`列出当前可用的数据库连接并查看第一个库的表结构`。卸载请执行 `dsh plugin --profile <name> remove dsh-sqlbox`。
 
 ## 核心能力
 
 - **零原生编译多库接入**：SQLite 基于 Node 24 内置 `node:sqlite` 开箱即用，并提供 PostgreSQL / MySQL / ClickHouse / DuckDB 纯 JS 适配器契约。
 - **五个专注的 SQL 工具**：覆盖连接列表、Schema 检查、自动限行查询（默认 `LIMIT 200`）、执行计划分析（`EXPLAIN`）与流式 CSV 导出。
-- **三层 SQL 防绕过守卫（G1–G8）**：结合词法预检查、`tools/pre-execute` 钩子与可选写模式的 fail-closed `ctx.approval` 人工审批。
+- **三层 SQL 防绕过守卫**：结合词法预检查、`tools/pre-execute` 钩子与可选写模式的 fail-closed `ctx.approval` 人工审批。
 - **零明文凭据边界**：通过 `dsh-keyseam`（`perrylinkSecret`）注入数据库连接凭据，连接字符串在工具输出中自动脱敏。
 
 ## 工作原理
@@ -76,7 +81,7 @@ dsh --profile <profile> --dump-config | grep perrylink-sql-workbench
 
 - **DeepSeek Harness**：`>=0.4.0-alpha.1 <0.5.0-0`
 - **Node.js**：`>=24.9.0 <25`（依赖内置 `node:sqlite`）
-- **Peer Dependencies**：`@deepseek-ai/cordis ^4.2.1`、`@deepseek-ai/dsh-tools >=0.3.0-rc.4 <0.4.0-0`
+- **Peer Dependencies**：`@deepseek-ai/cordis ^4.2.1`、`@deepseek-ai/dsh-tools >=0.3.0-rc.4 <0.4.0-0 || >=0.4.0-alpha.1 <0.5.0-0`
 
 ## 扩展与进阶
 

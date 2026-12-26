@@ -25,16 +25,19 @@ dsh plugin --profile <profile> add dsh-sqlbox
 2. Verify the Cordis registration (`perrylink-sql-workbench`):
 
 ```sh
+# macOS / Linux
 dsh --profile <profile> --dump-config | grep perrylink-sql-workbench
+# Windows PowerShell
+dsh --profile <profile> --dump-config | Select-String perrylink-sql-workbench
 ```
 
-3. Ask the agent to list connections, inspect a schema, or run a read-only query. To uninstall, run `dsh plugin --profile <profile> remove dsh-sqlbox`.
+3. Try a read-only first prompt in chat (for example: *"Call `sql_list_connections`, inspect the schema of my SQLite database, and preview the first 10 rows"*). Local SQLite files work out of the box with zero `dsh-keyseam` setup; remote PostgreSQL/MySQL/ClickHouse connections use `dsh-keyseam` for credential injection. To uninstall, run `dsh plugin --profile <profile> remove dsh-sqlbox`.
 
 ## Core Capabilities
 
 - **Zero native compilation**: Uses Node 24's built-in `node:sqlite` out of the box and exposes pure-JS adapter contracts for PostgreSQL, MySQL, ClickHouse, and DuckDB.
 - **Five focused SQL tools**: Covers connection discovery, schema inspection, auto-limited queries (`LIMIT 200`), execution plans (`EXPLAIN`), and streaming CSV exports.
-- **3-layer SQL anti-bypass guard (G1–G8)**: Combines lexical pre-checks, a `tools/pre-execute` hook, and fail-closed `ctx.approval` when optional writes are enabled.
+- **3-layer SQL anti-bypass guard**: Combines lexical pre-checks, a `tools/pre-execute` hook, and fail-closed `ctx.approval` when optional writes are enabled.
 - **Zero plaintext credentials**: Injects credentials through `dsh-keyseam` (`perrylinkSecret`) and redacts connection strings in all tool outputs.
 
 ## How It Works
@@ -76,7 +79,7 @@ Mount under row ID `perrylink-sql-workbench` in `cordis.patch.yml`. See [docs/co
 
 - **DeepSeek Harness**: `>=0.4.0-alpha.1 <0.5.0-0`
 - **Node.js**: `>=24.9.0 <25` (built-in `node:sqlite`)
-- **Peer Dependencies**: `@deepseek-ai/cordis ^4.2.1`, `@deepseek-ai/dsh-tools >=0.3.0-rc.4 <0.4.0-0`
+- **Peer Dependencies**: `@deepseek-ai/cordis ^4.2.1`, `@deepseek-ai/dsh-tools >=0.3.0-rc.4 <0.4.0-0 || >=0.4.0-alpha.1 <0.5.0-0`
 
 ## Extensions & Advanced Usage
 

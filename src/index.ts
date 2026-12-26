@@ -8,6 +8,7 @@ import {
 } from './contracts.js'
 import { SqlWorkbenchEngine } from './core.js'
 import { clampSummary, validateSqlStatement } from './guards.js'
+import { formatSetupHintText, toStructuredSetupHint, type SetupHintPayload } from './internal/setup-hint.js'
 
 export * from './contracts.js'
 export * from './core.js'
@@ -42,11 +43,26 @@ export function createTools(engine: SqlWorkbenchEngine, approval?: ApprovalGate)
     parameters: {},
     output: {
       schema: { type: 'object', additionalProperties: true },
-      render: (_args, value: { connections: Array<{ alias: string; dialect: string; readOnly: boolean }> }) =>
-        text(value.connections.map((c) => `${c.alias} (${c.dialect}, ro=${c.readOnly})`).join('; ') || 'No connections configured.'),
+      render: (_args, value: { connections: Array<{ alias: string; dialect: string; readOnly: boolean }>; setupHint?: SetupHintPayload }) =>
+        text(
+          value.connections.map((c) => `${c.alias} (${c.dialect}, ro=${c.readOnly})`).join('; ') ||
+          (value.setupHint ? formatSetupHintText(value.setupHint) : 'No connections configured.'),
+        ),
     },
     async execute() {
-      return { connections: engine.listConnections() }
+      const connections = engine.listConnections()
+      if (connections.length === 0) {
+        return {
+          connections,
+          setupHint: toStructuredSetupHint({
+            code: 'E_SQL_NO_CONNECTIONS',
+            summary: '尚未配置任何数据库连接（connections 为空）。',
+            nextAction: '在 profile 配置中添加至少一个 SQLite（filePath）或远程数据库（配 secretRef + dsh-keyseam）连接并重启 profile。',
+            yamlSnippet: 'connections:\n  - alias: local-demo\n    dialect: sqlite\n    filePath: ./demo.db\n    readOnly: true',
+          }),
+        }
+      }
+      return { connections }
     },
   })
 
