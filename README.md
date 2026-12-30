@@ -7,13 +7,13 @@
 **面向 DeepSeek Harness 的只读优先多数据库 SQL 工作台：内置 Node 24 `node:sqlite` 与纯 JS 多库适配器契约、三层 SQL 防绕过守卫、密钥隔离注入与流式 CSV 导出。**
 
 <!-- automd:compat -->
-DSH `>=0.4.0-rc.1 <0.5.0-0` · Node `>=24.9.0 <25 || >=26.13.1` · Apache-2.0 · Zero runtime dependencies
+DSH `>=0.4.0-rc.1 <0.5.0-0`（已适配 `0.4.1-alpha.1` PTC 默认模式） · Node `^24.22.3 || >=26.13.1` · Apache-2.0 · Zero runtime dependencies
 <!-- /automd:compat -->
 
 
 ### 装完后第一句试试
 
-> 使用 dsh-sqlbox 对当前工作区执行一次快速检查并输出结构化摘要。
+> 用 `sql_list_connections` 列出可用数据库连接，并用 `sql_inspect_schema` 查看首个数据库的表结构。
 
 ## 简介
 
@@ -89,9 +89,9 @@ dsh --profile <name> --dump-config | Select-String 'perrylink-sql-workbench'
 
 ## 兼容性
 
-- **DeepSeek Harness**：`>=0.4.0-rc.1 <0.5.0-0`
-- **Node.js**：`>=24.9.0 <25 || >=26.13.1`（依赖内置 `node:sqlite`）
-- **Peer Dependencies**：`@deepseek-ai/cordis ^4.2.1`、`@deepseek-ai/dsh-tools >=0.3.0-rc.4 <0.4.0-0 || >=0.4.0-alpha.1 <0.5.0-0`
+- **DeepSeek Harness**：`>=0.4.0-rc.1 <0.5.0-0`（已适配 `0.4.1-alpha.1` PTC 默认模式）
+- **Node.js**：`^24.22.3 || >=26.13.1`（依赖内置 `node:sqlite`）
+- **Peer Dependencies**：`@deepseek-ai/cordis ^4.3.0`、`@deepseek-ai/dsh-tools >=0.4.0-rc.1 <0.5.0-0`
 
 ## 扩展与进阶
 
