@@ -9,6 +9,7 @@ import {
 import { SqlWorkbenchEngine } from './core.js'
 import { clampSummary, validateSqlStatement } from './guards.js'
 import { formatSetupHintText, toStructuredSetupHint, type SetupHintPayload } from './internal/setup-hint.js'
+import { isFiberLive } from '@perrylink/dsh-core/runtime/lifecycle'
 
 export * from './contracts.js'
 export * from './core.js'
@@ -232,8 +233,8 @@ export async function apply(
   ctx: SqlWorkbenchContext,
   rawConfig: Partial<SqlWorkbenchConfig> = {},
 ): Promise<void> {
+  if (!isFiberLive(ctx)) return
   const fiber = (ctx as { fiber?: { isDisposed?: boolean; signal?: AbortSignal } }).fiber
-  if (fiber?.isDisposed || fiber?.signal?.aborted) return
   const config: SqlWorkbenchConfig = { ...DEFAULT_SQL_WORKBENCH_CONFIG, ...rawConfig }
   const engine = new SqlWorkbenchEngine(config, ctx.get('perrylinkSecret'))
   if (!config.enabled) return
