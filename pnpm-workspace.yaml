@@ -17,3 +17,4 @@ minimumReleaseAgeExclude:
   - '@deepseek-ai/dsh-util-crypto@0.4.0-alpha.1'
   - '@deepseek-ai/dsh-util-values@0.4.0-alpha.1'
   - '@deepseek-ai/schemastery@3.20.2-alpha.3'
+  - '@perrylink/dsh-core@0.1.0'
