@@ -23,8 +23,10 @@
     "icon.svg",
     "locale/*.json",
     "README.md",
-    "README-en.md",
+    "README-*.md",
     "docs/*.md",
+    "!docs/README-vNext-draft.md",
+    "!docs/SCREENSHOT-STORYBOARD.md",
     "LICENSE"
   ],
   "dsh": {
@@ -86,10 +88,12 @@
   "packageManager": "pnpm@11.28.5",
   "scripts": {
     "build": "tsc -p tsconfig.json",
+    "prepack": "pnpm run build",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "pnpm run build && node --test test/*.test.ts",
     "gate": "node scripts/gate.mjs",
-    "check": "pnpm run typecheck && pnpm test && pnpm run gate"
+    "check:readmes": "node scripts/check-readme-sync.mjs",
+    "check": "pnpm run typecheck && pnpm test && pnpm run gate && pnpm run check:readmes"
   },
   "keywords": [
     "deepseek-harness",

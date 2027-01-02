@@ -1,74 +1,43 @@
+<div align="center">
+
 # dsh-sqlbox
 
-[![License](https://img.shields.io/badge/license-Apache%202.0-blue.svg)](LICENSE) [![DSH plugin](https://img.shields.io/badge/dsh--plugin-✅-green)](https://github.com/topics/dsh-plugin)
+**面向 DeepSeek Harness 的只读优先多数据库 SQL 工作台插件**
 
-简体中文 | [English](README-en.md)
+`v0.1.3` · `DSH >=0.3.0-rc.4 <0.5.0-0` · `Node ^24.22.3 || >=26.13.1` · `Zero Native Deps` · `Apache-2.0`
 
-**面向 DeepSeek Harness 的只读优先多数据库 SQL 工作台：内置 Node 24 `node:sqlite` 与纯 JS 多库适配器契约、三层 SQL 防绕过守卫、密钥隔离注入与流式 CSV 导出。**
+**简体中文** · [English](README-en.md) · [繁體中文](README-zh-TW.md) · [日本語](README-ja.md) · [한국어](README-ko.md) · [हिन्दी](README-hi.md) · [Español](README-es.md) · [Português](README-pt.md) · [Français](README-fr.md) · [Deutsch](README-de.md) · [Русский](README-ru.md)
+
+</div>
 
 <!-- automd:compat -->
-DSH `>=0.4.0-rc.1 <0.5.0-0`（已适配 `0.4.1-alpha.1` PTC 默认模式） · Node `^24.22.3 || >=26.13.1` · Apache-2.0 · Zero runtime dependencies
+DSH `>=0.3.0-rc.4 <0.4.0-0 || >=0.4.0-alpha.1 <0.5.0-0`（已适配 `0.4.1-alpha.1` PTC 默认模式） · Node `^24.22.3 || >=26.13.1` · Apache-2.0 · Cordis ID `perrylink-sql-workbench` · Zero native deps
 <!-- /automd:compat -->
 
+## 痛点与定位
 
-### 装完后第一句试试
+让 Agent 直接操作数据库时，最容易出现两类事故：一是误执行写操作或通过 `ATTACH DATABASE` / `COPY ... TO PROGRAM` / 分号堆叠绕过只读限制，二是把明文连接串或万行查询结果塞进模型上下文。`dsh-sqlbox`（Cordis ID `perrylink-sql-workbench`）是面向 DeepSeek Harness 的**只读优先多数据库 SQL 工作台**，直接复用 Node 24 内置 `node:sqlite`，并定义纯 JS 的 PostgreSQL、MySQL、ClickHouse 与 DuckDB 适配器契约。
 
-> 用 `sql_list_connections` 列出可用数据库连接，并用 `sql_inspect_schema` 查看首个数据库的表结构。
+- **零原生编译开箱即用**：本地 SQLite 文件直接走 Node 24 `node:sqlite`，无需 C++ 编译环境，也无需安装 `dsh-keyseam`。
+- **三层 SQL 防绕过守卫**：词法预检查 + `tools/pre-execute` 钩子 + 可选写模式的 Fail-Closed `ctx.approval` 人工审批。
+- **零明文凭据与上下文限流**：远程库凭据经 `dsh-keyseam`（`perrylinkSecret`）宿主侧注入并自动脱敏连接串；`sql_query` 默认追加 `LIMIT 200`，大结果集走 `sql_export_csv` 流式落盘并仅回传前 10 行样例。
 
-## 简介
+## 架构与数据流
 
-`dsh-sqlbox` 为 DeepSeek Harness 提供安全、只读优先的多数据库查询与分析工作台。插件直接使用 Node 24 内置的 `node:sqlite`（无需本地 C++ 编译），同时定义纯 JS 的 PostgreSQL、MySQL、ClickHouse 与 DuckDB 适配器契约，让 Agent 在严格防绕过守卫与零明文凭据边界内查看表结构、分析执行计划并导出大结果集。
+1. **连接与凭据隔离**：读取用户配置的本地 SQLite 或远程纯 JS 适配器（通过 `./contracts` 扩展 PostgreSQL / MySQL / ClickHouse / DuckDB）；远程凭据仅在宿主内存中经 `dsh-keyseam` 解析注入，返回结果自动脱敏连接串。
+2. **第一层词法预检查**：静态拦截 `COPY ... TO PROGRAM`、`INTO OUTFILE`、`ATTACH DATABASE`、`LOAD_EXTENSION`、`;` 多语句堆叠及只读模式下的写关键字。
+3. **第二与第三层执行门控**：`tools/pre-execute` 钩子复核连接模式与语句类型；即使显式设置 `readOnly: false`，所有写语句仍强制经 Fail-Closed `ctx.approval` 人工确认。
+4. **有界查询与流式导出**：`sql_query` 未显式指定 `LIMIT` 时自动追加 `defaultLimit`（默认 `200`）；大结果集由 `sql_export_csv` 流式写入本地 CSV，仅向对话返回前 10 行样例。
 
-## 快速上手
+## 3 分钟上手
 
-> **零外部依赖速通提示**：连接本地 SQLite 文件**无需**安装 `dsh-keyseam`；连接需要账号密码的 PostgreSQL / MySQL / ClickHouse 时，请先按 `dsh-keyseam` 快速上手指南录入凭据句柄。
+### 1. 安装插件
 
-1. 安装插件：
-
-```sh
+```bash
 dsh plugin --profile <name> add dsh-sqlbox
 ```
 
-2. 在 profile 的 `cordis.patch.yml` 中确认已挂载 `perrylink-sql-workbench` 并验证配置：
-
-```sh
-# macOS / Linux
-dsh --profile <name> --dump-config | grep perrylink-sql-workbench
-# Windows (PowerShell)
-dsh --profile <name> --dump-config | Select-String 'perrylink-sql-workbench'
-```
-
-3. 在对话中直接发一句：`列出当前可用的数据库连接并查看第一个库的表结构`。卸载请执行 `dsh plugin --profile <name> remove dsh-sqlbox`。
-
-
-### 从 DSH Desktop 市场安装
-
-所有 PerryLink 插件均可在 DSH Desktop 内置市场中浏览：**市场 → 来源 → 添加来源 → 粘贴** `https://perrylink-dsh-catalog.perrylink.workers.dev/catalog-source.json` **→ 选中**。安装仍需通过市场的 npm 身份校验与你的确认。
-
-## 核心能力
-
-- **零原生编译多库接入**：SQLite 基于 Node 24 内置 `node:sqlite` 开箱即用，并提供 PostgreSQL / MySQL / ClickHouse / DuckDB 纯 JS 适配器契约。
-- **五个专注的 SQL 工具**：覆盖连接列表、Schema 检查、自动限行查询（默认 `LIMIT 200`）、执行计划分析（`EXPLAIN`）与流式 CSV 导出。
-- **三层 SQL 防绕过守卫**：结合词法预检查、`tools/pre-execute` 钩子与可选写模式的 fail-closed `ctx.approval` 人工审批。
-- **零明文凭据边界**：通过 `dsh-keyseam`（`perrylinkSecret`）注入数据库连接凭据，连接字符串在工具输出中自动脱敏。
-
-## 工作原理
-
-工具调用进入插件后，先由词法预检查拦截危险语句（如 `COPY ... TO PROGRAM`、`INTO OUTFILE`、`ATTACH DATABASE`、`LOAD_EXTENSION`、分号多语句堆叠及只读模式下的写关键字），再经 `tools/pre-execute` 钩子复核连接模式。查询结果默认追加 `LIMIT 200`；大结果集通过 `sql_export_csv` 流式落盘为 CSV，仅向对话返回前 10 行样例以控制上下文体积。
-
-## 命令、工具与界面
-
-| 工具名 | 权限/风险 | 用途 |
-|---|---|---|
-| `sql_list_connections` | 只读 | 列出可用数据库连接（连接串自动脱敏） |
-| `sql_inspect_schema` | 只读 | 检查数据库表、列、主键与索引结构 |
-| `sql_query` | 只读优先 / 可选审批写 | 执行 SQL 查询，默认自动加 `LIMIT 200` |
-| `sql_explain` | 只读 | 获取查询执行计划 |
-| `sql_export_csv` | 只读查询 + 本地流式写 | 流式导出大结果集到 CSV，并返回前 10 行样例 |
-
-## 配置
-
-在 `cordis.patch.yml` 中使用 ID `perrylink-sql-workbench` 配置插件，完整键说明与防绕过规则见 [docs/configuration.md](docs/configuration.md)。
+### 2. 配置 `cordis.patch.yml` 并验证挂载
 
 ```yaml
 - insert:
@@ -80,41 +49,48 @@ dsh --profile <name> --dump-config | Select-String 'perrylink-sql-workbench'
         defaultLimit: 200
 ```
 
-## 安全边界、权限与已知限制
+```powershell
+dsh --profile <name> --dump-config | Select-String 'perrylink-sql-workbench'
+```
 
-- **只读优先与写审批**：默认 `readOnly: true`，拦截一切写入与 DDL；即使显式关闭只读模式，所有写语句仍强制经过 fail-closed `ctx.approval` 人工确认。
-- **静态防绕过拦截**：禁止 `COPY ... TO PROGRAM`、`INTO OUTFILE`、`ATTACH DATABASE`、`LOAD_EXTENSION` 与 `;` 多语句堆叠。
-- **凭据安全**：连接密码通过 `dsh-keyseam` 的 `perrylinkSecret` 能力注入，绝不以明文写入对话或返回体。
-- **本地读写范围**：仅读取/写入用户配置的数据源与指定的 CSV 导出路径。
+### 3. 装完后第一句试试
 
-## 兼容性
+重启对应 profile 后，在对话中直接输入：
+> 用 `sql_list_connections` 列出可用数据库连接，并用 `sql_inspect_schema` 查看首个数据库的表结构。
 
-- **DeepSeek Harness**：`>=0.4.0-rc.1 <0.5.0-0`（已适配 `0.4.1-alpha.1` PTC 默认模式）
-- **Node.js**：`^24.22.3 || >=26.13.1`（依赖内置 `node:sqlite`）
-- **Peer Dependencies**：`@deepseek-ai/cordis ^4.3.0`、`@deepseek-ai/dsh-tools >=0.4.0-rc.1 <0.5.0-0`
+卸载命令：`dsh plugin --profile <name> remove dsh-sqlbox`。
 
-## 扩展与进阶
+## 核心能力与安全边界
 
-插件通过 `./contracts` 导出类型与适配器契约，可按统一接口接入自定义的 PostgreSQL、MySQL、ClickHouse 或 DuckDB 纯 JS 驱动实现，并复用内置的三层 SQL 守卫与脱敏逻辑。
+| 工具名 | 权限 / 风险 | 安全机制与用途 |
+| :--- | :--- | :--- |
+| `sql_list_connections` | 只读 | 列出已配置的数据库连接与方言（连接串强制脱敏） |
+| `sql_inspect_schema` | 只读 | 检查数据库表、列、主键与索引结构 |
+| `sql_query` | 只读优先 / 可选审批写 | 执行 SQL 查询，默认追加 `LIMIT 200`；只读模式拦截所有写语句 |
+| `sql_explain` | 只读 | 获取查询执行计划以辅助慢查询排查 |
+| `sql_export_csv` | 只读查询 + 本地流式写 | 流式导出大结果集至指定 CSV 路径，仅向对话返回前 10 行样例 |
 
-## FAQ
+- **连接本地 SQLite 无需 `dsh-keyseam`**：连接需要账号密码的 PostgreSQL / MySQL / ClickHouse 时，先通过 `dsh-keyseam` 录入凭据句柄。
+- **完整参考**：详见 [docs/configuration.md](docs/configuration.md) 与 [docs/family.md](docs/family.md)。
 
-- **包名和仓库名为什么都是 `dsh-sqlbox`？**
-  npm 发布包名与 GitHub 仓库名均为 `dsh-sqlbox`；Cordis 挂载行 ID 保留历史名称 `perrylink-sql-workbench`。安装命令请使用 `dsh-sqlbox`。
-- **需要安装 `better-sqlite3` 或 C++ 编译工具链吗？**
-  不需要。插件直接使用 Node 24 内置的 `node:sqlite`，无原生二进制编译步骤。
-- **如何处理超过 200 行的查询结果？**
-  使用 `sql_export_csv` 将结果流式写入本地 CSV 文件，对话中仅展示前 10 行样例。
+## 配置说明
 
-## 生态与互操作
+| 键 | 类型 | 默认值 | 说明 |
+| :--- | :--- | :--- | :--- |
+| `enabled` | `boolean` | `true` | 是否启用 SQL 工作台工具集 |
+| `readOnly` | `boolean` | `true` | 默认只读模式；关闭后写操作仍受 Fail-Closed `ctx.approval` 人工审批保护 |
+| `defaultLimit` | `number` | `200` | `sql_query` 未显式指定 `LIMIT` 时自动追加的行数上限 |
 
-与 `dsh-keyseam` 原生协同实现零明文凭据注入，也可配合财务对账与数据分析插件使用。完整 99 个 PerryLink 插件目录见 [docs/family.md](docs/family.md)。
+## 开发与许可
 
-## 开发与许可证
+```bash
+# 运行类型检查、单元测试、G1-G8 静态门禁与 11 语 README 同步校验
+pnpm run check
+```
 
-- 本地验证：`pnpm run check`（依次运行 `typecheck`、`test` 与 `gate`）
-- 许可证：Apache-2.0（见 [LICENSE](LICENSE)）
+- **运行环境**：Node `^24.22.3 || >=26.13.1`，DSH `>=0.3.0-rc.4 <0.4.0-0 || >=0.4.0-alpha.1 <0.5.0-0`
+- **开源协议**：[Apache-2.0](LICENSE)
 
 <!-- automd:footer -->
-© PerryLink · Apache-2.0 · [GitHub](https://github.com/PerryLink/dsh-sqlbox)
+© PerryLink · Apache-2.0 · `dsh-sqlbox`
 <!-- /automd:footer -->
